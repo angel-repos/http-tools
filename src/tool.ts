@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { httpToolConfigSchema } from './config/index.js';
 import { issue } from './errors.js';

@@ -1,0 +1,9 @@
+{
+  // Tests may start a local server with node:http to exercise the real fetch, so they get
+  // Node's types. src does not: it is checked by the root tsconfig, where `types` is empty.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["."]
+}

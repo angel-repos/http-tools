@@ -5,9 +5,10 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
 
-    // Empty on purpose: the package is isomorphic, so nothing may reach for a
-    // Node global. `DOM` above is what types the platform `fetch`, `Response`,
-    // `ReadableStream`, `AbortSignal`, `TextDecoder` and `URL`.
+    // Empty on purpose: the package is isomorphic, so nothing in src may reach for a
+    // Node global; tests have their own tsconfig that adds Node's types. `DOM` above is
+    // what types the platform `fetch`, `Response`, `ReadableStream`, `AbortSignal`,
+    // `TextDecoder` and `URL`.
     "types": [],
 
     "strict": true,
@@ -32,6 +33,6 @@
     // tsup emits; tsc only typechecks.
     "noEmit": true
   },
-  "include": ["src", "tests"],
+  "include": ["src"],
   "exclude": ["node_modules", "dist"]
 }

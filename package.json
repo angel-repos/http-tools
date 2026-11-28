@@ -31,14 +31,16 @@
   "scripts": {
     "build": "tsup && node scripts/check-dist.mjs",
     "clean": "rm -rf dist",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "vitest run",
+    "test:bun": "bunx --bun vitest run",
     "test:watch": "vitest"
   },
   "peerDependencies": {
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^3.2.0",

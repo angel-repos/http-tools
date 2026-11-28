@@ -1,9 +1,24 @@
+export { assertHttpTool, parseHttpTool } from './parse.js';
+export { httpToolSchema } from './tool.js';
+export type { HttpTool, HttpToolInput } from './tool.js';
+export { HttpToolValidationError } from './errors.js';
+
 export { BODY_TYPES, HTTP_METHODS, httpToolConfigSchema, httpToolJsonSchema } from './config/index.js';
 export type { BodyType, HttpMethod, HttpToolConfig, HttpToolConfigInput } from './config/index.js';
 
 export { FORBIDDEN_HEADERS } from './config/headers.js';
 
+export type {
+  ArrayProperty,
+  BooleanProperty,
+  InputSchema,
+  NumberProperty,
+  PropertySchema,
+  ScalarProperty,
+  StringProperty,
+} from './input-schema/types.js';
+
 export { listPlaceholders } from './template/list.js';
 export type { PlaceholderRef } from './template/list.js';
 
-export type { HttpToolIssue } from './types/index.js';
+export type { HttpToolIssue, ParseResult } from './types/index.js';

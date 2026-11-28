@@ -19,3 +19,13 @@ export function fromZodError(error: ZodError): HttpToolIssue[] {
     return { path, field: toField(path), code, message: raw.message };
   });
 }
+
+export class HttpToolValidationError extends Error {
+  readonly issues: HttpToolIssue[];
+
+  constructor(issues: HttpToolIssue[]) {
+    super(`Invalid HTTP tool: ${issues.map((i) => `${i.field}: ${i.message}`).join('; ')}`);
+    this.name = 'HttpToolValidationError';
+    this.issues = issues;
+  }
+}

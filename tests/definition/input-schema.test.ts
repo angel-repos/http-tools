@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseInputSchema } from '../../src/input-schema/parse.js';
+import { parseInputSchema } from '../../src/definition/input-schema.js';
 
 const ok = (raw: unknown) => {
   const result = parseInputSchema(raw);

@@ -1,13 +1,9 @@
-export { assertHttpTool, parseHttpTool } from './parse.js';
-export { httpToolSchema } from './tool.js';
-export type { HttpTool, HttpToolInput } from './tool.js';
-export { HttpToolValidationError } from './errors.js';
-
-export { BODY_TYPES, HTTP_METHODS, httpToolConfigSchema, httpToolJsonSchema } from './config/index.js';
-export type { BodyType, HttpMethod, HttpToolConfig, HttpToolConfigInput } from './config/index.js';
-
-export { FORBIDDEN_HEADERS } from './config/headers.js';
-
+// 1. Defining a tool: what the console and the API use when a tool is saved.
+export { assertHttpTool, httpToolSchema, parseHttpTool } from './definition/parse.js';
+export type { HttpTool, HttpToolInput, ParseResult } from './definition/parse.js';
+export { BODY_TYPES, HTTP_METHODS, httpToolConfigSchema, httpToolJsonSchema } from './definition/config.js';
+export type { BodyType, HttpMethod, HttpToolConfig, HttpToolConfigInput } from './definition/config.js';
+export { FORBIDDEN_HEADERS } from './definition/headers.js';
 export type {
   ArrayProperty,
   BooleanProperty,
@@ -16,29 +12,32 @@ export type {
   PropertySchema,
   ScalarProperty,
   StringProperty,
-} from './input-schema/types.js';
+} from './definition/input-schema.js';
+export { listPlaceholders } from './placeholders.js';
+export type { PlaceholderRef } from './placeholders.js';
 
-export { DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT_MS, executeHttpTool, MAX_REDIRECTS } from './execute.js';
+// 2. Checking what the AI sent.
+export { validateArguments } from './arguments.js';
+export type { ArgumentsResult } from './arguments.js';
 
-export { ERROR_BODY_MAX_CHARS, toCallToolResult } from './adapters/mcp.js';
-export type { CallToolResult, TextContent } from './adapters/mcp.js';
-
+// 3. Building the request, without sending it.
 export { renderRequest } from './render.js';
-export type { RenderResult } from './render.js';
+export type { RenderedRequest, RenderResult } from './render.js';
 
-export { validateArguments } from './input-schema/validate.js';
-export type { ArgumentsResult } from './input-schema/validate.js';
-
-export { listPlaceholders } from './template/list.js';
-export type { PlaceholderRef } from './template/list.js';
-
+// 4. Sending it.
+export { DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT_MS, executeHttpTool, MAX_REDIRECTS } from './execute.js';
 export type {
   ExecuteOptions,
   ExecutionError,
   ExecutionErrorCode,
   ExecutionResult,
-  HttpToolIssue,
   HttpToolResponse,
-  ParseResult,
-  RenderedRequest,
-} from './types/index.js';
+} from './execute.js';
+
+// 5. Answering an MCP client.
+export { ERROR_BODY_MAX_CHARS, toCallToolResult } from './mcp.js';
+export type { CallToolResult, TextContent } from './mcp.js';
+
+// Shared by every step.
+export { HttpToolValidationError } from './issues.js';
+export type { HttpToolIssue } from './issues.js';

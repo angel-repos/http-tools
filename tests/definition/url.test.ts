@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { canonicalizeUrl } from '../../src/config/url.js';
+import { canonicalizeUrl } from '../../src/definition/url.js';
 
 const canonical = (raw: string) => {
   const result = canonicalizeUrl(raw);
-  if (!result.ok) throw new Error(`expected valid: ${result.code}`);
+  if (!result.ok) throw new Error(`expected valid: ${JSON.stringify(result.errors)}`);
   return result.value;
 };
 
 const code = (raw: string) => {
   const result = canonicalizeUrl(raw);
   if (result.ok) throw new Error(`expected invalid, got ${result.value}`);
-  return result.code;
+  return result.errors[0]?.code;
 };
 
 describe('canonicalizeUrl — canonical form', () => {

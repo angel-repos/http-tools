@@ -1,5 +1,5 @@
-import { httpToolConfigSchema, type HttpToolConfig } from '../src/config/index.js';
-import { fromZodError } from '../src/errors.js';
+import { httpToolConfigSchema, type HttpToolConfig } from '../src/definition/config.js';
+import { fromZodError } from '../src/issues.js';
 
 const BASE = { method: 'GET', url: 'https://api.example.com/v1/items' };
 

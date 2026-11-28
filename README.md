@@ -4,30 +4,89 @@
 
 [![npm version](https://img.shields.io/npm/v/@axium-lab/http-tools)](https://www.npmjs.com/package/@axium-lab/http-tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Bundle size](https://img.shields.io/bundlephobia/minzip/@axium-lab/http-tools)](https://bundlephobia.com/package/@axium-lab/http-tools)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-e5534b)](package.json)
 
-Define a tool as an HTTP call with `{{placeholders}}`, validate it, and run it safely when an AI
-calls it. The AI fills in a few arguments; everything else in the request is fixed by whoever
-defined the tool.
+**Define a tool as an HTTP call with `{{placeholders}}`, validate it, and run it safely when an AI calls it.**
 
-- **Safe templating.** Each value is encoded for where it lands: path, query, header or JSON
-  body. An argument can never change the host, add a header or break out of a JSON string.
-- **Validated twice.** The definition when it is saved; the arguments, against the tool's
-  `inputSchema`, before anything is rendered.
-- **Bounded execution.** Timeout, a byte cap counted after decompression, cancellation, and
-  redirects followed by hand so every hop can be approved.
-- **MCP-ready.** `toCallToolResult()` turns any outcome into a `CallToolResult` the model can
-  read, without leaking internal addresses.
+The AI fills in a few arguments; everything else in the request (the host, the path, the headers, the
+rest of the body) is fixed by whoever defined the tool. Each argument is encoded for where it lands, so
+it can never change the host, add a header or break out of a JSON string.
 
-Isomorphic (Node, Bun, Deno, edge, browser) with no runtime dependencies: `zod` is a
-`peerDependency`. Executing calls is meant for servers; validating and previewing work anywhere.
+> **🔑 The keys stay yours**: pass credentials at call time, so they live in your vault and not in the
+> stored definition. The model never sees them: only its arguments and the answer.
+
+Isomorphic (Node, Bun, Deno, edge, browser) with no runtime dependencies: `zod` is a `peerDependency`.
+Executing calls is meant for servers; validating and previewing work anywhere.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Why](#why)
+- [Usage](#usage): [a tool](#a-tool) · [saving it](#saving-it) · [calling it](#calling-it) · [previewing](#previewing-without-sending)
+- [Reference](#reference): [the config](#the-config) · [placeholders](#placeholders) · [`inputSchema`](#inputschema)
+- [API](#api)
+- [Security notes](#security-notes)
+- [Development](#development) · [Releasing](#releasing)
+
+## Quick start
 
 ```bash
 npm install @axium-lab/http-tools zod
 ```
 
-## A tool
+```ts
+import { parseHttpTool, executeHttpTool, toCallToolResult } from '@axium-lab/http-tools';
 
-The AI sends two arguments; the project, the issue type and the labels are fixed.
+// 1. When the tool is saved: validate it once, store the canonical form.
+const parsed = parseHttpTool({
+  inputSchema: {
+    type: 'object',
+    properties: { city: { type: 'string', maxLength: 100 } },
+    required: ['city'],
+  },
+  config: {
+    method: 'GET',
+    url: 'https://api.weather.example/v1/current',
+    query: { q: '{{city}}', units: 'metric' },
+  },
+});
+if (!parsed.ok) throw new Error(parsed.errors.map((e) => e.message).join('\n'));
+
+// 2. When the model calls it: run it with your credentials and your limits.
+const execution = await executeHttpTool(parsed.value, { city: 'Madrid' }, {
+  headers: { authorization: `Bearer ${process.env.WEATHER_KEY}` },
+});
+
+// 3. Answer the MCP client.
+return toCallToolResult(execution);
+```
+
+## Why
+
+Letting a model build HTTP requests is easy to get wrong. http-tools closes each gap by construction,
+not by convention.
+
+| The risk | What http-tools does |
+|---|---|
+| An argument changes the host or the path: `../admin`, `evil.com/` | Placeholders only in the path, each URL-encoded inside its segment; `.` and `..` refused |
+| An argument injects a header: `"x\r\nAuthorization: …"` | Placeholders only in header values; CR, LF and non-ASCII refused |
+| An argument breaks out of a JSON string | The body is built as data and serialized once |
+| The model invents arguments or wrong types | Checked against the tool's `inputSchema` before anything is rendered; never coerced |
+| A regular expression in the schema blocks the server (ReDoS) | `pattern` is refused when the tool is saved |
+| A redirect sends the request to an internal address | Redirects followed by hand; `approveUrl` sees every hop |
+| Your credentials follow a redirect to another site | Your headers are dropped for good once the origin changes |
+| A huge or endless answer, or a zip bomb | Byte cap counted after decompression; the stream stops as soon as it crosses it |
+| The model reads internal hostnames in an error | `toCallToolResult` gives it a fixed sentence; the detail stays in your logs |
+
+The definition is validated twice: when it is saved, and the arguments again when the model calls it.
+
+## Usage
+
+### A tool
+
+A tool is an `inputSchema` (what the model sends) and a `config` (the HTTP call). Here the model sends
+two arguments; the project, the issue type and the labels are fixed.
 
 ```ts
 const definition = {
@@ -59,7 +118,7 @@ const definition = {
 };
 ```
 
-## Saving it
+### Saving it
 
 ```ts
 import { parseHttpTool } from '@axium-lab/http-tools';
@@ -75,11 +134,11 @@ await store.save(result.value); // canonical: header names lower-cased, URL norm
 
 Each issue has `path` (to highlight the field in a form), `field` (`config.body.value.fields.summary`),
 a stable `code` (`placeholder.unknown`) and a `message`. `result.warnings` do not block: an
-`inputSchema` property no placeholder uses, or a plain `http:` URL.
+`inputSchema` property no placeholder uses, or a plain `http:` URL. See [issue codes](#issue-codes).
 
 `assertHttpTool()` does the same and throws `HttpToolValidationError` (with `.issues`).
 
-## Calling it
+### Calling it
 
 ```ts
 import { executeHttpTool, toCallToolResult } from '@axium-lab/http-tools';
@@ -92,7 +151,7 @@ const execution = await executeHttpTool(tool, args, {
   signal: request.signal,
 });
 
-log(execution);                    // full detail, for you
+log(execution);                     // full detail, for you
 return toCallToolResult(execution); // what the model reads
 ```
 
@@ -101,21 +160,32 @@ return toCallToolResult(execution); // what the model reads
 ```ts
 { ok: true,  response: { status, headers, body, bytes, durationMs, url } }
 { ok: false, error: { code, message, issues? } }
-// code: invalid_arguments | url_rejected | timeout | aborted | too_large | too_many_redirects | network
 ```
+
+| `error.code` | When |
+|---|---|
+| `invalid_arguments` | The arguments do not match `inputSchema`; `issues` says why |
+| `url_rejected` | `approveUrl` returned `false` or threw, or a redirect went to a non-HTTP scheme |
+| `timeout` | `timeoutMs` passed, counting every redirect and the whole body |
+| `aborted` | Your `signal` fired |
+| `too_large` | The body crossed `maxResponseBytes` |
+| `too_many_redirects` | More than 5 redirects |
+| `network` | DNS, connection, TLS, or an invalid `Location` |
+
+`error.message` is for your logs: it can name internal addresses.
 
 A 4xx or 5xx is a response, not a failure: the call worked. `toCallToolResult` decides what the
 model sees:
 
 | Outcome | `isError` | Text |
 |---|---|---|
-| 2xx / 3xx | `false` | The body as sent |
+| 2xx / 3xx | `false` | The body as sent, or `Request succeeded with status 204 and no content.` |
 | 4xx / 5xx | `true` | `HTTP 400 Bad Request` and the body, cut to 2000 characters |
 | Binary content | `true` | `The API returned binary content (application/pdf, 51 KB)…` |
 | Invalid arguments | `true` | One line per issue, so the model can fix its call |
 | Any other failure | `true` | A fixed sentence, e.g. `The API could not be reached.` |
 
-## Previewing without sending
+### Previewing without sending
 
 ```ts
 import { renderRequest } from '@axium-lab/http-tools';
@@ -132,14 +202,16 @@ renderRequest(tool, { summary: 'DB down' });
 lists every placeholder while the admin types, `httpToolJsonSchema()` describes the config for a
 form or a JSON editor, and `HTTP_METHODS` / `BODY_TYPES` fill the selects.
 
-## The config
+## Reference
+
+### The config
 
 | Field | |
 |---|---|
 | `method` | `GET` `POST` `PUT` `PATCH` `DELETE` `QUERY` |
-| `url` | Absolute `http:`/`https:`. Placeholders only in the path; no query string, no fragment |
+| `url` | Absolute `http:`/`https:`. Placeholders only in the path; no query string, no fragment, no credentials |
 | `query` | `{ name: value }`. Placeholders only in values |
-| `headers` | `{ name: value }`. Placeholders only in values. `host`, `content-length` and the like are refused |
+| `headers` | `{ name: value }`. Placeholders only in values. `host`, `content-length`, `proxy-*` and the like are refused |
 | `body` | `{ type: 'json', value }`: any JSON, placeholders anywhere but in keys. Not on `GET` |
 
 ### Placeholders
@@ -155,6 +227,8 @@ else: no spaces inside the braces, no dotted paths, no logic.
 | JSON, whole string `"{{x}}"` | The argument with its type: `19.9`, `true`, `["a","b"]` |
 | JSON, inside text `"Order {{id}}"` | As text, then the whole body is serialized once |
 
+An array argument can only be a whole query value or a whole JSON value.
+
 An optional argument that was not sent takes its `default`; without one, the query parameter,
 header or body property that holds it is left out. Optional arguments without a default are only
 accepted where they can be left out, and that is checked when the tool is saved.
@@ -162,11 +236,17 @@ accepted where they can be left out, and that is checked when the tool is saved.
 ### `inputSchema`
 
 A closed subset of JSON Schema, so every constraint the model is shown is one that is enforced:
-an object root with `properties`, `required` and `additionalProperties: false`; properties of
-type `string` (`enum`, `minLength`, `maxLength`, `format`), `number` / `integer`
-(`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`), `boolean`, and `array` of those
-(`minItems`, `maxItems`); `title`, `description` and `default` anywhere. Anything else, such as
-`$ref`, `oneOf` or a nested object, is refused when the tool is saved.
+
+| | Allowed |
+|---|---|
+| Root | `type: 'object'` with `properties`, `required` and `additionalProperties: false` |
+| `string` | `enum`, `minLength`, `maxLength`, `format` |
+| `number` / `integer` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` |
+| `boolean` | — |
+| `array` | of any of the above; `minItems`, `maxItems` |
+| Anywhere | `title`, `description`, `default` |
+
+Anything else, such as `$ref`, `oneOf` or a nested object, is refused when the tool is saved.
 
 `pattern` is refused on purpose: a regular expression written by the tool's author and run on
 the model's input can backtrack for minutes and block the server (ReDoS). A wrong format is
@@ -175,11 +255,73 @@ still caught by the remote API, whose 400 the model reads and can act on.
 Arguments are never coerced: `"5"` is not a number. `null` on an optional argument counts as not
 sent.
 
+## API
+
+Everything is exported from `@axium-lab/http-tools`.
+
+### Defining a tool
+
+| Export | |
+|---|---|
+| `parseHttpTool(input)` | `{ ok: true, value, warnings }` or `{ ok: false, errors }`. Never throws |
+| `assertHttpTool(input)` | The canonical `HttpTool`, or throws `HttpToolValidationError` |
+| `httpToolSchema` | The Zod schema for a whole tool (`inputSchema` + `config`), without the cross-checks between them |
+| `httpToolConfigSchema` | The Zod schema for `config` alone |
+| `httpToolJsonSchema()` | `config` as JSON Schema, for a form or an editor |
+| `listPlaceholders(config)` | `{ name, path }[]`. Accepts any input and skips what it cannot read |
+| `HTTP_METHODS`, `BODY_TYPES` | The allowed values, as `const` arrays |
+| `FORBIDDEN_HEADERS` | Header names a config cannot set (plus anything starting with `proxy-`) |
+
+### Calling a tool
+
+| Export | |
+|---|---|
+| `validateArguments(tool, args)` | `{ ok: true, value }` (with defaults applied) or `{ ok: false, errors }` |
+| `renderRequest(tool, args)` | `{ ok: true, value: { method, url, headers, body? } }` or `{ ok: false, errors }` |
+| `executeHttpTool(tool, args, options?)` | `Promise<ExecutionResult>`. See [calling it](#calling-it) |
+| `toCallToolResult(execution)` | An MCP `CallToolResult`: `{ content: [{ type: 'text', text }], isError }` |
+| `HttpToolValidationError` | `Error` with `.issues: HttpToolIssue[]` |
+
+### Constants
+
+| Export | Value |
+|---|---|
+| `DEFAULT_TIMEOUT_MS` | `30_000` |
+| `DEFAULT_MAX_RESPONSE_BYTES` | `10 * 1024 * 1024` |
+| `MAX_REDIRECTS` | `5` |
+| `ERROR_BODY_MAX_CHARS` | `2_000` |
+
+### Types
+
+`HttpTool`, `HttpToolInput`, `HttpToolConfig`, `HttpToolConfigInput`, `HttpMethod`, `BodyType`,
+`InputSchema`, `PropertySchema`, `ScalarProperty`, `StringProperty`, `NumberProperty`,
+`BooleanProperty`, `ArrayProperty`, `PlaceholderRef`, `ParseResult`, `ArgumentsResult`,
+`RenderedRequest`, `RenderResult`, `ExecuteOptions`, `ExecutionResult`, `ExecutionError`,
+`ExecutionErrorCode`, `HttpToolResponse`, `HttpToolIssue`, `CallToolResult`, `TextContent`.
+
+The `*Input` types are what you write; the others are the canonical form `parseHttpTool` returns.
+
+### Issue codes
+
+Every issue is `{ path, field, code, message }`. `code` is stable, for translations and tests.
+
+| Prefix | Codes |
+|---|---|
+| `url.` | `invalid`, `has_query`, `has_fragment`, `has_credentials`, `placeholder_in_origin`, `dot_segment`, `insecure` (warning) |
+| `header.` | `invalid_name`, `invalid_value`, `forbidden`, `duplicate` |
+| `body.` | `not_allowed` |
+| `placeholder.` | `malformed`, `not_allowed`, `unknown`, `not_scalar`, `optional_not_omittable`, `unused_property` (warning) |
+| `input_schema.` | `unsupported`, `invalid_value`, `invalid_range`, `invalid_default`, `invalid_property_name`, `unknown_required` |
+| `arguments.` | `not_an_object`, `unknown_property`, `required`, `invalid_type`, `not_in_enum`, `too_short`, `too_long`, `too_small`, `too_large`, `too_few_items`, `too_many_items`, `unsafe_path_segment`, `invalid_header_value` |
+
+Other structural errors (a missing field, a wrong type in the definition) come from Zod and keep its code.
+
 ## Security notes
 
 - `approveUrl` sees URLs, not resolved IP addresses. A public name that resolves to a private
   address has to be stopped by your egress (firewall, proxy) or, in Node, by a global dispatcher.
 - Your `headers` are dropped for good once a redirect leaves the original origin.
+- A 303, or a 301/302 after a `POST`, turns into a `GET` without a body, as `fetch` does.
 
 ## Development
 
@@ -202,3 +344,7 @@ bun run build
 
 The script checks the tree, tag and registry, runs typecheck, both test suites and a clean build,
 then tags `vX.Y.Z`, pushes, and publishes last — a tag can be deleted, a published version cannot.
+
+## License
+
+[MIT](LICENSE)

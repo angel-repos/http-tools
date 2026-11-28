@@ -170,6 +170,15 @@ describe('validateArguments — constraints', () => {
     expect(codes(tool, { n: 10 })).toEqual(['n:arguments.too_large']);
   });
 
+  it('says character and item in singular for a limit of one', () => {
+    const tool = toolWith({ s: { type: 'string', minLength: 1 }, a: { type: 'array', items: { type: 'string' }, maxItems: 1 } });
+    const result = validateArguments(tool, { s: '', a: ['x', 'y'] });
+    expect(!result.ok && result.errors.map((e) => e.message)).toEqual([
+      'Must have at least 1 character',
+      'Must have at most 1 item',
+    ]);
+  });
+
   it('array size', () => {
     const tool = toolWith({ a: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 2 } });
     expect(codes(tool, { a: [] })).toEqual(['a:arguments.too_few_items']);

@@ -9,6 +9,9 @@ export type ArgumentsResult =
   | { ok: true; value: Record<string, unknown> }
   | { ok: false; errors: HttpToolIssue[] };
 
+/** `1 character`, `2 characters`: these messages are read by a model and by people. */
+const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -28,10 +31,10 @@ function checkString(property: StringProperty, value: string, path: Path): HttpT
   // JSON Schema counts characters, not UTF-16 units: an emoji is one, not two.
   const length = [...value].length;
   if (property.minLength !== undefined && length < property.minLength) {
-    errors.push(issue(path, 'arguments.too_short', `Must have at least ${property.minLength} characters`));
+    errors.push(issue(path, 'arguments.too_short', `Must have at least ${count(property.minLength, 'character')}`));
   }
   if (property.maxLength !== undefined && length > property.maxLength) {
-    errors.push(issue(path, 'arguments.too_long', `Must have at most ${property.maxLength} characters`));
+    errors.push(issue(path, 'arguments.too_long', `Must have at most ${count(property.maxLength, 'character')}`));
   }
   // Not anchored, as JSON Schema specifies: `^` and `$` are up to whoever wrote the pattern.
   if (property.pattern !== undefined && !new RegExp(property.pattern, 'u').test(value)) {
@@ -61,10 +64,10 @@ function checkNumber(property: NumberProperty, value: number, path: Path): HttpT
 function checkArray(property: ArrayProperty, value: unknown[], path: Path): HttpToolIssue[] {
   const errors: HttpToolIssue[] = [];
   if (property.minItems !== undefined && value.length < property.minItems) {
-    errors.push(issue(path, 'arguments.too_few_items', `Must have at least ${property.minItems} items`));
+    errors.push(issue(path, 'arguments.too_few_items', `Must have at least ${count(property.minItems, 'item')}`));
   }
   if (property.maxItems !== undefined && value.length > property.maxItems) {
-    errors.push(issue(path, 'arguments.too_many_items', `Must have at most ${property.maxItems} items`));
+    errors.push(issue(path, 'arguments.too_many_items', `Must have at most ${count(property.maxItems, 'item')}`));
   }
   value.forEach((item, index) => errors.push(...checkValue(property.items, item, [...path, index])));
   return errors;

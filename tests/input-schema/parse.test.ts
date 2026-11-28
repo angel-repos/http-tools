@@ -57,7 +57,7 @@ describe('inputSchema — canonical form', () => {
       type: 'object',
       title: 'Create issue',
       properties: {
-        summary: { type: 'string', title: 'Summary', minLength: 1, maxLength: 255, pattern: '^[^\\n]+$' },
+        summary: { type: 'string', title: 'Summary', minLength: 1, maxLength: 255 },
         priority: { type: 'string', enum: ['High', 'Medium', 'Low'], default: 'Medium' },
         due: { type: 'string', format: 'date' },
         estimate: { type: 'number', exclusiveMinimum: 0 },
@@ -164,8 +164,10 @@ describe('inputSchema — properties', () => {
     ]);
   });
 
-  it('rejects a pattern that does not compile', () => {
-    expect(codes(withProperty({ type: 'string', pattern: '(' }))).toEqual(['properties.p.pattern:input_schema.invalid_pattern']);
+  it('does not support pattern: a regex run on the model input is a ReDoS risk', () => {
+    expect(codes(withProperty({ type: 'string', pattern: '^OPS-[0-9]+$' }))).toEqual([
+      'properties.p.pattern:input_schema.unsupported',
+    ]);
   });
 
   it('requires items on an array, and only scalar items', () => {
@@ -201,8 +203,8 @@ describe('inputSchema — properties', () => {
   });
 
   it('reports errors inside items at their exact path', () => {
-    expect(codes(withProperty({ type: 'array', items: { type: 'string', pattern: '[' } }))).toEqual([
-      'properties.p.items.pattern:input_schema.invalid_pattern',
+    expect(codes(withProperty({ type: 'array', items: { type: 'string', minLength: -1 } }))).toEqual([
+      'properties.p.items.minLength:input_schema.invalid_value',
     ]);
   });
 });

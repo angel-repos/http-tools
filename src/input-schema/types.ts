@@ -16,7 +16,6 @@ export interface StringProperty extends Annotations {
   enum?: string[];
   minLength?: number;
   maxLength?: number;
-  pattern?: string;
   /** Informative only: shown to the AI, never enforced. */
   format?: string;
 }

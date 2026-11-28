@@ -156,13 +156,6 @@ describe('validateArguments — constraints', () => {
     expect(codes(tool, { s: 'abc' })).toEqual(['s:arguments.too_long']);
   });
 
-  it('pattern is not anchored unless the pattern says so', () => {
-    const loose = toolWith({ s: { type: 'string', pattern: '[0-9]+' } });
-    const anchored = toolWith({ s: { type: 'string', pattern: '^[0-9]+$' } });
-    expect(ok(loose, { s: 'order 42' }).s).toBe('order 42');
-    expect(codes(anchored, { s: 'order 42' })).toEqual(['s:arguments.pattern_mismatch']);
-  });
-
   it('inclusive and exclusive bounds', () => {
     const tool = toolWith({ n: { type: 'number', minimum: 1, exclusiveMaximum: 10 } });
     expect(ok(tool, { n: 1 }).n).toBe(1);

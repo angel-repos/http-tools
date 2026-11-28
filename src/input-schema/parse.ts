@@ -15,7 +15,9 @@ const ANNOTATIONS = ['title', 'description', 'default'] as const;
  * two schemas that differ only in key order are stored identically.
  */
 const KEYWORDS: Record<PropertyType, readonly string[]> = {
-  string: ['type', ...ANNOTATIONS, 'enum', 'minLength', 'maxLength', 'pattern', 'format'],
+  // No `pattern`: an author-written regex run on the model's input can backtrack for minutes
+  // and block the event loop (ReDoS). `enum` and the length limits cover the safe cases.
+  string: ['type', ...ANNOTATIONS, 'enum', 'minLength', 'maxLength', 'format'],
   number: ['type', ...ANNOTATIONS, 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'],
   integer: ['type', ...ANNOTATIONS, 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'],
   boolean: ['type', ...ANNOTATIONS],
@@ -83,16 +85,6 @@ function checkEnum(checker: Checker, value: unknown, path: Path): void {
   }
 }
 
-function checkPattern(checker: Checker, value: unknown, path: Path): void {
-  if (typeof value !== 'string') return checker.invalid(path, '"pattern" must be a string');
-  try {
-    // The `u` flag is what JSON Schema specifies: patterns are ECMA-262 with Unicode.
-    new RegExp(value, 'u');
-  } catch {
-    checker.errors.push(issue(path, 'input_schema.invalid_pattern', `"${value}" is not a valid regular expression`));
-  }
-}
-
 /** Copies the accepted keywords in canonical order, replacing `items` with its parsed form. */
 function canonical(raw: Record<string, unknown>, type: PropertyType, items?: ScalarProperty): PropertySchema {
   const out: Record<string, unknown> = {};
@@ -129,7 +121,6 @@ function parseProperty(checker: Checker, raw: unknown, path: Path, allowArray: b
       checker.count(raw, 'minLength', path);
       checker.count(raw, 'maxLength', path);
       checker.range(raw, 'minLength', 'maxLength', path);
-      if ('pattern' in raw) checkPattern(checker, raw.pattern, [...path, 'pattern']);
       checker.string(raw, 'format', path);
       break;
     case 'number':

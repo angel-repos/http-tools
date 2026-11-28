@@ -36,10 +36,6 @@ function checkString(property: StringProperty, value: string, path: Path): HttpT
   if (property.maxLength !== undefined && length > property.maxLength) {
     errors.push(issue(path, 'arguments.too_long', `Must have at most ${count(property.maxLength, 'character')}`));
   }
-  // Not anchored, as JSON Schema specifies: `^` and `$` are up to whoever wrote the pattern.
-  if (property.pattern !== undefined && !new RegExp(property.pattern, 'u').test(value)) {
-    errors.push(issue(path, 'arguments.pattern_mismatch', `Must match the pattern ${property.pattern}`));
-  }
   return errors;
 }
 

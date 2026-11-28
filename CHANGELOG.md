@@ -23,7 +23,7 @@ First release.
 - **Placeholders**: `{{name}}` only, cross-checked against `inputSchema` (`placeholder.unknown`,
   `placeholder.optional_not_omittable`, `placeholder.not_scalar`); `listPlaceholders` for consoles.
 - **`inputSchema`**: a closed JSON Schema subset; anything outside it is refused by name.
-  Defaults must satisfy their own property.
+  Defaults must satisfy their own property. `pattern` is not supported, to rule out ReDoS.
 - **Arguments**: `validateArguments`, no coercion, defaults filled, `null` on an optional
   argument counts as not sent.
 - **Rendering**: `renderRequest`, encoding per context; whole-value placeholders keep their type;

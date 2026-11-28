@@ -161,10 +161,14 @@ accepted where they can be left out, and that is checked when the tool is saved.
 
 A closed subset of JSON Schema, so every constraint the model is shown is one that is enforced:
 an object root with `properties`, `required` and `additionalProperties: false`; properties of
-type `string` (`enum`, `minLength`, `maxLength`, `pattern`, `format`), `number` / `integer`
+type `string` (`enum`, `minLength`, `maxLength`, `format`), `number` / `integer`
 (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`), `boolean`, and `array` of those
 (`minItems`, `maxItems`); `title`, `description` and `default` anywhere. Anything else, such as
 `$ref`, `oneOf` or a nested object, is refused when the tool is saved.
+
+`pattern` is refused on purpose: a regular expression written by the tool's author and run on
+the model's input can backtrack for minutes and block the server (ReDoS). A wrong format is
+still caught by the remote API, whose 400 the model reads and can act on.
 
 Arguments are never coerced: `"5"` is not a number. `null` on an optional argument counts as not
 sent.
@@ -174,8 +178,6 @@ sent.
 - `approveUrl` sees URLs, not resolved IP addresses. A public name that resolves to a private
   address has to be stopped by your egress (firewall, proxy) or, in Node, by a global dispatcher.
 - Your `headers` are dropped for good once a redirect leaves the original origin.
-- A `pattern` is a regular expression written by the tool's author and run on the model's input.
-  Pair it with `maxLength` to bound the cost of a badly written one.
 
 ## Development
 

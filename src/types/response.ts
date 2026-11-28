@@ -5,7 +5,7 @@ export interface HttpToolResponse {
   status: number;
   /** Lower-case names. */
   headers: Record<string, string>;
-  /** Decoded as UTF-8. */
+  /** Decoded with the charset of `content-type`, UTF-8 by default. */
   body: string;
   /** Bytes read after decompression, which is what the cap is measured against. */
   bytes: number;

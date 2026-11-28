@@ -20,6 +20,9 @@ export type {
 
 export { DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT_MS, executeHttpTool, MAX_REDIRECTS } from './execute.js';
 
+export { ERROR_BODY_MAX_CHARS, toCallToolResult } from './adapters/mcp.js';
+export type { CallToolResult, TextContent } from './adapters/mcp.js';
+
 export { renderRequest } from './render.js';
 export type { RenderResult } from './render.js';
 

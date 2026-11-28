@@ -94,7 +94,20 @@ async function readBody(response: Response, max: number): Promise<BodyResult> {
     joined.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, body: new TextDecoder().decode(joined), bytes };
+  return { ok: true, body: decoderFor(response.headers.get('content-type')).decode(joined), bytes };
+}
+
+/**
+ * UTF-8 unless the response names another charset, such as `iso-8859-1`. An unknown label
+ * falls back to UTF-8 rather than failing a response that was otherwise fine.
+ */
+function decoderFor(contentType: string | null): TextDecoder {
+  const charset = /charset="?([^";\s]+)"?/i.exec(contentType ?? '')?.[1];
+  try {
+    return new TextDecoder(charset ?? 'utf-8');
+  } catch {
+    return new TextDecoder('utf-8');
+  }
 }
 
 /**

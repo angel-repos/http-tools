@@ -84,6 +84,20 @@ describe('executeHttpTool — success', () => {
     expect(result.ok && [result.response.body, result.response.bytes]).toEqual(['España ✓', 11]);
   });
 
+  it('decodes with the charset the response declares', async () => {
+    // "España" in ISO-8859-1: the ñ is the single byte 0xF1, which is not valid UTF-8.
+    const latin1 = new Uint8Array([0x45, 0x73, 0x70, 0x61, 0xf1, 0x61]);
+    stubFetch(() => new Response(latin1, { headers: { 'content-type': 'text/plain; charset=ISO-8859-1' } }));
+    const result = await executeHttpTool(jira, args);
+    expect(result.ok && result.response.body).toBe('España');
+  });
+
+  it('falls back to UTF-8 for an unknown charset', async () => {
+    stubFetch(() => new Response('España', { headers: { 'content-type': 'text/plain; charset=made-up' } }));
+    const result = await executeHttpTool(jira, args);
+    expect(result.ok && result.response.body).toBe('España');
+  });
+
   it('handles a response without a body', async () => {
     stubFetch(() => new Response(null, { status: 204 }));
     const result = await executeHttpTool(jira, args);

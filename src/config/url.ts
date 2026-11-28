@@ -14,6 +14,10 @@ const PERCENT_ESCAPE = /^[0-9A-Fa-f]{2}$/;
 /** `.` and `..` in every spelling the platform `URL` treats as a dot segment. */
 const DOT_SEGMENTS = new Set(['.', '..', '%2e', '.%2e', '%2e.', '%2e%2e']);
 
+export function isDotSegment(segment: string): boolean {
+  return DOT_SEGMENTS.has(segment.toLowerCase());
+}
+
 /**
  * Percent-encodes what is not allowed raw in a path and upper-cases existing escapes, so
  * `/a b/%c3%B1` and `/a%20b/%C3%B1` are stored identically. Done by hand rather than with
@@ -105,7 +109,7 @@ export function canonicalizeUrl(raw: string): UrlResult {
   }
 
   // The platform `URL` collapses these when the request is sent, walking up the path.
-  if (path.split('/').some((part) => DOT_SEGMENTS.has(part.toLowerCase()))) {
+  if (path.split('/').some(isDotSegment)) {
     return fail('url.dot_segment', 'The URL path cannot contain "." or ".." segments');
   }
 

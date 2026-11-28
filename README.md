@@ -1,3 +1,5 @@
+![http-tools: turn HTTP APIs into AI tools the model can't misuse](.github/assets/banner.png)
+
 # @axium-lab/http-tools
 
 [![npm version](https://img.shields.io/npm/v/@axium-lab/http-tools)](https://www.npmjs.com/package/@axium-lab/http-tools)

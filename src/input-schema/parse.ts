@@ -2,6 +2,7 @@ import { issue } from '../errors.js';
 import { PLACEHOLDER_NAME_PATTERN } from '../template/placeholder.js';
 import type { HttpToolIssue } from '../types/issue.js';
 import type { InputSchema, PropertySchema, PropertyType, ScalarProperty } from './types.js';
+import { checkValue } from './validate.js';
 
 type Path = (string | number)[];
 
@@ -147,7 +148,21 @@ function parseProperty(checker: Checker, raw: unknown, path: Path, allowArray: b
       break;
   }
 
-  return checker.errors.length === before ? canonical(raw, type, items) : undefined;
+  if (checker.errors.length > before) return undefined;
+  const property = canonical(raw, type, items);
+
+  // Checked with the same rules as an argument: a default is the value the request is sent
+  // with when the AI says nothing, so it must be one the AI would have been allowed to send.
+  if ('default' in raw) {
+    const problems = checkValue(property, raw.default, []);
+    if (problems.length > 0) {
+      const reasons = problems.map((problem) => problem.message).join('; ');
+      checker.errors.push(issue([...path, 'default'], 'input_schema.invalid_default', `Invalid default: ${reasons}`));
+      return undefined;
+    }
+  }
+
+  return property;
 }
 
 /**

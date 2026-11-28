@@ -18,6 +18,9 @@ export type {
   StringProperty,
 } from './input-schema/types.js';
 
+export { validateArguments } from './input-schema/validate.js';
+export type { ArgumentsResult } from './input-schema/validate.js';
+
 export { listPlaceholders } from './template/list.js';
 export type { PlaceholderRef } from './template/list.js';
 

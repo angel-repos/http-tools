@@ -175,6 +175,31 @@ describe('inputSchema — properties', () => {
     ]);
   });
 
+  it('accepts a default that satisfies its property', () => {
+    expect(ok(withProperty({ type: 'integer', minimum: 1, default: 10 })).properties.p?.default).toBe(10);
+    expect(ok(withProperty({ type: 'array', items: { type: 'string' }, default: [] })).properties.p?.default).toEqual([]);
+  });
+
+  it('rejects a default the AI would not be allowed to send', () => {
+    expect(codes(withProperty({ type: 'string', enum: ['High', 'Low'], default: 'Medium' }))).toEqual([
+      'properties.p.default:input_schema.invalid_default',
+    ]);
+    expect(codes(withProperty({ type: 'integer', default: '10' }))).toEqual([
+      'properties.p.default:input_schema.invalid_default',
+    ]);
+    expect(codes(withProperty({ type: 'string', default: null }))).toEqual([
+      'properties.p.default:input_schema.invalid_default',
+    ]);
+    expect(codes(withProperty({ type: 'array', items: { type: 'string' }, default: ['a', 1] }))).toEqual([
+      'properties.p.default:input_schema.invalid_default',
+    ]);
+  });
+
+  it('explains why the default is invalid', () => {
+    const result = parseInputSchema(withProperty({ type: 'integer', maximum: 5, default: 9 }));
+    expect(!result.ok && result.errors[0]?.message).toBe('Invalid default: Must be 5 or less');
+  });
+
   it('reports errors inside items at their exact path', () => {
     expect(codes(withProperty({ type: 'array', items: { type: 'string', pattern: '[' } }))).toEqual([
       'properties.p.items.pattern:input_schema.invalid_pattern',

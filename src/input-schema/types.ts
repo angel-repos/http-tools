@@ -7,7 +7,7 @@
 interface Annotations {
   title?: string;
   description?: string;
-  /** Kept as written; whether it satisfies its own property is checked with the arguments. */
+  /** Must satisfy its own property; filled in when an optional argument is not sent. */
   default?: unknown;
 }
 
